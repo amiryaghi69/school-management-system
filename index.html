@@ -1,1 +1,170 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTRALConnect</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef4fc;font-family:Arial,sans-serif;color:#17345c}
+header{background:#153c70;color:white;padding:25px;text-align:center}
+header h1{margin:0;font-size:27px}
+header p{margin-bottom:0;color:#d4e5fa}
+main{max-width:440px;margin:35px auto;padding:15px}
+.card{background:white;padding:25px;border-radius:18px;box-shadow:0 5px 25px #17345c15}
+h2{margin-top:0}
+input,select,button{width:100%;padding:13px;margin:8px 0;border-radius:9px;font-size:15px}
+input,select{border:1px solid #ccd9e9}
+button{border:0;background:#2464ae;color:white;font-weight:bold;cursor:pointer}
+.secondary{background:#e8f1fc;color:#20528c}
+#message{font-size:14px;line-height:1.5}
+.hidden{display:none}
+footer{text-align:center;color:#71849d;font-size:12px;margin:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>✦ ASTRALConnect</h1>
+<p>Your school. Connected.</p>
+</header>
+<main>
+<div class="card" id="auth">
+<h2 id="heading">Welcome back!</h2>
+<p id="description">Sign in to your school account.</p>
+
+<form id="loginForm">
+<input id="loginEmail" type="email" placeholder="Email address" required>
+<input id="loginPassword" type="password" placeholder="Password" required>
+<button type="submit">Sign in</button>
+</form>
+
+<form id="registerForm" class="hidden">
+<input id="name" placeholder="Full name" required>
+<input id="registerEmail" type="email" placeholder="Email address" required>
+<input id="registerPassword" type="password" placeholder="Password (minimum 8 characters)" minlength="8" required>
+<select id="role">
+<option value="student">Student</option>
+<option value="teacher">Teacher (approval required)</option>
+<option value="parent">Parent</option>
+</select>
+<button type="submit">Create account</button>
+</form>
+
+<button class="secondary" id="switch" type="button">Create an account</button>
+<p id="message" aria-live="polite"></p>
+</div>
+
+<div class="card hidden" id="welcome">
+<h2>Welcome to ASTRALConnect!</h2>
+<p id="userInfo"></p>
+<p>Your account is waiting for school approval before you can access school information.</p>
+<button id="logout" type="button">Sign out</button>
+</div>
+</main>
+<footer>ASTRALConnect · School communication platform</footer>
+
+<script>
+const SUPABASE_URL = "YOUR_SUPABASE_URL";
+const SUPABASE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+const loginForm=document.getElementById("loginForm");
+const registerForm=document.getElementById("registerForm");
+const heading=document.getElementById("heading");
+const description=document.getElementById("description");
+const message=document.getElementById("message");
+const switchBtn=document.getElementById("switch");
+const authCard=document.getElementById("auth");
+const welcomeCard=document.getElementById("welcome");
+
+let registering=false;
+let db=null;
+
+function showMessage(text){
+ message.textContent=text;
+}
+
+function isConfigured(){
+ return SUPABASE_URL !== "YOUR_SUPABASE_URL" &&
+ SUPABASE_KEY !== "YOUR_SUPABASE_PUBLISHABLE_KEY";
+}
+
+if(isConfigured()){
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+}else{
+ showMessage("Setup needed: add your Supabase Project URL and Publishable Key.");
+}
+
+switchBtn.onclick=()=>{
+ registering=!registering;
+ loginForm.classList.toggle("hidden",registering);
+ registerForm.classList.toggle("hidden",!registering);
+ heading.textContent=registering?"Create your account":"Welcome back!";
+ description.textContent=registering?"Join ASTRALConnect.":"Sign in to your school account.";
+ switchBtn.textContent=registering?"Back to sign in":"Create an account";
+ showMessage("");
+};
+
+registerForm.onsubmit=async(e)=>{
+ e.preventDefault();
+ if(!db){showMessage("Please configure Supabase first.");return;}
+ showMessage("Creating your account...");
+ const {data,error}=await db.auth.signUp({
+  email:document.getElementById("registerEmail").value,
+  password:document.getElementById("registerPassword").value,
+  options:{data:{
+   full_name:document.getElementById("name").value,
+   requested_role:document.getElementById("role").value
+  }}
+ });
+ if(error){showMessage(error.message);return;}
+ showMessage(data.session
+ ?"Account created! Your school must approve your access."
+ :"Account created! Check your email to confirm your address.");
+};
+
+loginForm.onsubmit=async(e)=>{
+ e.preventDefault();
+ if(!db){showMessage("Please configure Supabase first.");return;}
+ showMessage("Signing in...");
+ const {error}=await db.auth.signInWithPassword({
+  email:document.getElementById("loginEmail").value,
+  password:document.getElementById("loginPassword").value
+ });
+ if(error){showMessage(error.message);return;}
+ await showWelcome();
+};
+
+async function showWelcome(){
+ if(!db)return;
+ const {data,error}=await db.auth.getUser();
+ if(error || !data.user)return;
+ authCard.classList.add("hidden");
+ welcomeCard.classList.remove("hidden");
+ document.getElementById("userInfo").textContent=
+ "Signed in as "+data.user.email;
+}
+
+document.getElementById("logout").onclick=async()=>{
+ if(!db)return;
+ const {error}=await db.auth.signOut();
+ if(error){showMessage(error.message);return;}
+ welcomeCard.classList.add("hidden");
+ authCard.classList.remove("hidden");
+ showMessage("You have signed out.");
+};
+
+async function checkSession(){
+ if(!db)return;
+ const {data,error}=await db.auth.getSession();
+ if(!error && data.session){
+  await showWelcome();
+ }
+}
+
+checkSession();
+</script>
+</body>
+</html>
+
